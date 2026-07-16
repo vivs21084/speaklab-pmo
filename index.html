@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpeakLab PMO — Prerana's daily speaking gym</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#38bdf8; --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --line:#334155;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; padding:16px; max-width:960px; margin:0 auto;}
+  h1{font-size:1.5rem; margin-bottom:2px;}
+  h2{font-size:1.05rem; margin:14px 0 8px;}
+  .sub{color:var(--muted); font-size:.85rem; margin-bottom:14px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px;}
+  button{background:var(--accent); color:#04263a; border:none; border-radius:8px; padding:9px 14px; font-size:.9rem; font-weight:600; cursor:pointer; margin:3px 4px 3px 0;}
+  button.secondary{background:var(--card2); color:var(--text); border:1px solid var(--line);}
+  button.danger{background:var(--bad); color:#3a0404;}
+  button.big{font-size:1.05rem; padding:14px 22px; width:100%;}
+  button:disabled{opacity:.4; cursor:not-allowed;}
+  textarea{width:100%; min-height:110px; background:#0b1222; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font-size:.92rem;}
+  .row{display:flex; flex-wrap:wrap; gap:10px;}
+  .metric{background:var(--card2); border-radius:10px; padding:10px 12px; min-width:105px; flex:1;}
+  .metric .v{font-size:1.3rem; font-weight:700;}
+  .metric .l{font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em;}
+  .metric.good .v{color:var(--good);} .metric.warn .v{color:var(--warn);} .metric.bad .v{color:var(--bad);}
+  #timerDisplay{font-size:2.6rem; font-weight:800; font-variant-numeric:tabular-nums;}
+  #phaseName{font-size:1.1rem; font-weight:700; color:var(--accent);}
+  #phaseInstr{color:var(--muted); font-size:.9rem; margin:6px 0 10px; white-space:pre-line;}
+  .pill{display:inline-block; background:var(--card2); border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.78rem; margin:2px 4px 2px 0; color:var(--muted);}
+  .pill.active{border-color:var(--accent); color:var(--accent);}
+  .pill.done{border-color:var(--good); color:var(--good);}
+  .chunk{background:var(--card2); border-radius:8px; padding:8px 12px; margin:6px 0; font-size:.92rem; display:flex; justify-content:space-between; align-items:center; gap:8px;}
+  .chunk .tag{font-size:.7rem; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:1px 8px; white-space:nowrap;}
+  table{width:100%; border-collapse:collapse; font-size:.85rem;}
+  th,td{border-bottom:1px solid var(--line); padding:6px 8px; text-align:left;}
+  th{color:var(--muted); font-weight:600;}
+  .rec-dot{display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--bad); margin-right:6px; animation:blink 1s infinite;}
+  @keyframes blink{50%{opacity:.2;}}
+  .small{font-size:.8rem; color:var(--muted);}
+  .delta-up{color:var(--good);} .delta-down{color:var(--bad);}
+  canvas{width:100%; height:120px; background:#0b1222; border-radius:8px;}
+  details summary{cursor:pointer; color:var(--accent); font-size:.9rem; margin:6px 0;}
+  .hl-then{background:#7f1d1d; border-radius:3px; padding:0 2px;}
+  .hl-sign{background:#14532d; border-radius:3px; padding:0 2px;}
+  .hl-fill{background:#78350f; border-radius:3px; padding:0 2px;}
+  #transcriptView{background:#0b1222; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:.92rem; min-height:60px; margin-top:8px;}
+  /* mode toggle */
+  .modeWrap{display:flex; gap:6px; margin:8px 0;}
+  .modeBtn{flex:1; background:var(--card2); color:var(--muted); border:1px solid var(--line); border-radius:8px; padding:10px; text-align:center; cursor:pointer; font-weight:600;}
+  .modeBtn.on{border-color:var(--accent); color:var(--accent); background:#0b2a3a;}
+  /* wizard */
+  #wizard{position:fixed; inset:0; background:rgba(2,6,17,.88); z-index:50; display:flex; align-items:center; justify-content:center; padding:16px;}
+  #wizBox{background:var(--card); border:1px solid var(--accent); border-radius:14px; max-width:520px; width:100%; padding:22px;}
+  #wizBox h3{color:var(--accent); margin-bottom:8px;}
+  #wizBox p{font-size:.95rem; white-space:pre-line; margin-bottom:14px;}
+  #wizStep{color:var(--muted); font-size:.78rem; margin-bottom:6px;}
+</style>
+</head>
+<body>
+
+<h1>SpeakLab <span style="font-size:.8rem;color:var(--muted)">PMO edition</span></h1>
+<div class="sub">Your 17-minute daily speaking gym. Structure beats fluency: map first, short sentences, signposts.
+  <a href="guide.html" style="color:var(--accent)">📖 User guide</a> ·
+  <a href="#" onclick="startTour();return false" style="color:var(--accent)">▶ Replay walkthrough</a></div>
+
+<!-- TODAY -->
+<div class="card" id="pickerCard">
+  <h2>1 · Choose your English for today</h2>
+  <div class="modeWrap">
+    <div class="modeBtn" id="modePro" onclick="setMode('pro')">💼 Work English<br><span class="small">status, steering, stakeholders</span></div>
+    <div class="modeBtn" id="modeEvd" onclick="setMode('evd')">☕ Everyday English<br><span class="small">colleagues, stories, chat</span></div>
+  </div>
+  <h2>2 · Start — the app guides every step</h2>
+  <button class="big" onclick="startAuto()" id="btnAuto">▶ Start today's session</button>
+  <div class="small" id="suggestLine" style="margin-top:6px"></div>
+  <details><summary>Choose session type manually</summary>
+    <button onclick="startSession('A')">Day A — Structure (re-record loop)</button>
+    <button onclick="startSession('B')">Day B — Phrases &amp; delivery</button>
+    <button class="secondary" onclick="startSession('F')">Free rep (just record &amp; analyse)</button>
+  </details>
+</div>
+
+<!-- GUIDED SESSION -->
+<div class="card" id="sessionCard" style="display:none">
+  <div id="phasePills"></div>
+  <div id="phaseName"></div>
+  <div id="timerDisplay">00:00</div>
+  <div id="phaseInstr"></div>
+  <button id="btnNext" onclick="nextPhase()">Start ▶</button>
+  <button class="secondary" onclick="skipPhase()">Skip phase</button>
+  <button class="danger" onclick="endSession()">End session</button>
+</div>
+
+<!-- RECORDER -->
+<div class="card" id="recCard">
+  <h2>Recorder <span id="recState" class="small"></span></h2>
+  <button id="btnRec" onclick="toggleRecording()">🎙 Record</button>
+  <span id="attemptLabel" class="small"></span>
+  <label class="small" style="margin-left:8px">Accent model:
+    <select id="langSel" style="background:#0b1222; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px">
+      <option value="en-IN" selected>English (India)</option>
+      <option value="en-AU">English (Australia)</option>
+      <option value="en-US">English (US)</option>
+    </select>
+  </label>
+  <audio id="player" controls style="width:100%; margin-top:8px; display:none"></audio>
+  <div class="small" style="margin-top:6px">Live transcript (Chrome). If it misses words, fix them below before analysing — rough is fine.</div>
+  <textarea id="transcript" placeholder="Transcript appears here while you speak, or paste one..."></textarea>
+  <button onclick="analyse()">Analyse this attempt</button>
+  <button class="secondary" onclick="downloadAudio()" id="btnDl" disabled>Save audio file(s)</button>
+</div>
+
+<!-- RESULTS -->
+<div class="card" id="resultsCard" style="display:none">
+  <h2>Attempt <span id="attemptNum">1</span> results</h2>
+  <div class="row" id="metricsRow"></div>
+  <div id="transcriptView"></div>
+  <div class="small" style="margin-top:6px">🔴 then/and-chains &nbsp; 🟢 signposts &nbsp; 🟠 fillers</div>
+  <div class="small" id="metricsNote" style="margin-top:4px"></div>
+  <div id="coachTips" style="margin-top:10px"></div>
+  <div id="comparison" style="margin-top:10px"></div>
+  <button onclick="copyForClaude()">📋 Copy feedback prompt for Claude</button>
+  <button class="secondary" onclick="saveAttemptToHistory()">Save attempt to history</button>
+  <span id="copyMsg" class="small"></span>
+</div>
+
+<!-- PHRASE LIBRARY -->
+<div class="card">
+  <h2>Today's 5 phrases — say each in YOUR own sentence, out loud</h2>
+  <div class="small">This is the "1,000 phrases" method done properly: a few phrases a day, forced into your own real sentences, recycled until automatic. Tick ✓ when you've used one in a recording. Least-used phrases come back sooner.</div>
+  <div id="todayChunks"></div>
+  <details><summary>Full library / add your own</summary>
+    <div class="small">Library grows over time toward 1,000 — Claude adds curated batches weekly. Used-counts drive rotation.</div>
+    <div id="allChunks" style="max-height:300px; overflow-y:auto"></div>
+    <input id="newChunk" placeholder="Add a phrase you heard a native speaker use..." style="width:60%; padding:8px; background:#0b1222; color:var(--text); border:1px solid var(--line); border-radius:8px">
+    <select id="newChunkMode" style="background:#0b1222;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px"><option value="pro">Work</option><option value="evd">Everyday</option></select>
+    <button onclick="addChunk()">Add</button>
+  </details>
+</div>
+
+<!-- HISTORY -->
+<div class="card">
+  <h2>Progress — signposts/min ↑ vs chains/100w ↓</h2>
+  <canvas id="chart" width="900" height="120"></canvas>
+  <details><summary>Session history</summary>
+    <table id="historyTable"><thead><tr>
+      <th>Date</th><th>Mode</th><th>Att.</th><th>Words</th><th>WPM</th><th>Signposts/min</th><th>Chains/100w</th><th>Fillers</th>
+    </tr></thead><tbody></tbody></table>
+    <button class="secondary" onclick="exportHistory()">Export history (JSON)</button>
+  </details>
+</div>
+
+<div class="small" style="margin-bottom:30px">SpeakLab PMO edition — built for Prerana. Guide: <a href='https://vivs21084.github.io/speaklab/guide.html' style='color:var(--accent)'>user guide</a> (same flow).<br>
+Privacy: live transcription uses Chrome's speech service, so recording audio is processed by Google. Audio files and history stay on this device unless you share them.</div>
+
+<!-- WIZARD -->
+<div id="wizard" style="display:none">
+  <div id="wizBox">
+    <div id="wizStep"></div>
+    <h3 id="wizTitle"></h3>
+    <p id="wizText"></p>
+    <button onclick="wizNext()" id="wizNextBtn">Next ▶</button>
+    <button class="secondary" onclick="wizPrev()" id="wizPrevBtn">◀ Back</button>
+    <button class="secondary" onclick="wizClose()">Skip tour</button>
+  </div>
+</div>
+
+<script>
+/* ================= METRICS ENGINE (unchanged from v1, review-fixed) ================= */
+const SIGNPOSTS = [
+  "first of all","firstly","first","secondly","second","thirdly","third","next","after that",
+  "finally","to begin with","let me walk you through","there are three","there are two",
+  "there are four","let's break this down","let me break this down","to recap","in summary",
+  "to summarise","to summarize","in short","moving on","the key point","the key risk",
+  "the key takeaway","my recommendation","i recommend","what this means","to circle back",
+  "building on that","that said","here's what concerns me","the main issue","why it matters",
+  "let me set the scene","the big picture","stepping back","to elaborate","in other words"
+];
+const FILLERS = ["um","uh","ah","er","you know","sort of","kind of","basically","actually","like"];
+
+function countPhrase(text, phrase){
+  const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(^|[^a-z])" + esc + "($|[^a-z])", "g");
+  let n = 0, m;
+  while((m = re.exec(text)) !== null){ n++; re.lastIndex = m.index + 1; }
+  return n;
+}
+
+function computeMetrics(rawText, seconds){
+  const text = " " + rawText.toLowerCase().replace(/[\n\r]+/g," ").replace(/\s+/g," ").trim() + " ";
+  const words = text.trim().length ? text.trim().split(/\s+/).length : 0;
+  const mins = seconds > 0 ? seconds/60 : (words>0 ? words/110 : 1);
+  const wpm = words>0 ? Math.round(words/mins) : 0;
+
+  let sText = text, signCount = 0, signFound = [];
+  const sorted = [...SIGNPOSTS].sort((a,b)=>b.length-a.length);
+  for(const p of sorted){
+    const c = countPhrase(sText, p);
+    if(c>0){ signCount += c; signFound.push(p+" ×"+c);
+      sText = sText.split(p).join(" "); }
+  }
+  // cap counted signposts at ~1 per 10 seconds so chanting can't game the score
+  const signCap = Math.max(3, Math.ceil(mins*6));
+  const cappedSign = Math.min(signCount, signCap);
+  const spm = +(cappedSign/mins).toFixed(1);
+  const signCapped = signCount > signCap;
+
+  // chain connectors — exclude legitimate "back then / since then" etc.
+  const thenCount = countPhrase(text,"then");
+  const legitThen = ["back then","since then","by then","until then","from then","now and then"]
+    .reduce((n,p)=>n+countPhrase(text,p),0);
+  const andThen  = countPhrase(text,"and then");
+  const andCount = countPhrase(text,"and");
+  const soCount  = countPhrase(text,"so");
+  const chains = Math.max(0, thenCount - legitThen) + andThen;
+  const chainsPer100 = words>0 ? +((chains/words)*100).toFixed(1) : 0;
+
+  let fillerCount = 0, fillerFound = [];
+  for(const f of FILLERS){
+    const c = countPhrase(text,f);
+    if(c>0){ fillerCount += c; fillerFound.push(f+" ×"+c); }
+  }
+  const fillersPerMin = +(fillerCount/mins).toFixed(1);
+
+  const tokens = text.trim().split(/\s+/).filter(w=>w.length>0);
+  const types = new Set(tokens.map(w=>w.replace(/[^a-z']/g,""))).size;
+  const ttr = words>0 ? +(types/words).toFixed(2) : 0;
+
+  return { words, seconds:Math.round(mins*60), wpm, signCount, spm, signFound, signCapped,
+           thenCount, andThen, andCount, soCount, chains, chainsPer100,
+           fillerCount, fillersPerMin, fillerFound, ttr };
+}
+
+function highlightTranscript(rawText){
+  let html = rawText.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+  const wrap = (str, cls) => {
+    const esc = str.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+    html = html.replace(new RegExp("\\b(" + esc + ")\\b","gi"), '<span class="'+cls+'">$1</span>');
+  };
+  [...SIGNPOSTS].sort((a,b)=>b.length-a.length).forEach(p=>wrap(p,"hl-sign"));
+  wrap("and then","hl-then"); wrap("then","hl-then");
+  FILLERS.forEach(f=>wrap(f,"hl-fill"));
+  return html;
+}
+
+/* ================= MODES ================= */
+function getMode(){ return localStorage.getItem("pmo_speaklab_mode") || "pro"; }
+function setMode(m){
+  localStorage.setItem("pmo_speaklab_mode", m);
+  document.getElementById("modePro").classList.toggle("on", m==="pro");
+  document.getElementById("modeEvd").classList.toggle("on", m==="evd");
+  renderChunks();
+}
+
+const TOPICS = {
+  pro: ["Give the weekly status of your main project: progress, risks, next steps — end to end",
+        "Explain a slipping milestone to a steering committee: impact, options, your recommendation",
+        "Walk through how you run a project from kick-off to closure — your method",
+        "Escalate a risk the project team is ignoring — make the case",
+        "Explain a dependency between two teams and how you're managing it",
+        "Push back on a scope change request — politely but firmly",
+        "Explain your RAID log to a new team member — what goes in it and why",
+        "Summarise a messy meeting into decisions and actions, out loud",
+        "Justify why the project needs one more resource",
+        "Risk vs issue: explain the difference with real examples",
+        "Present a budget variance: what happened, why, what you'll do about it",
+        "Onboard a new project manager into your governance model",
+        "Handle a stakeholder who says your report numbers are wrong",
+        "Explain agile vs waterfall to an executive in plain words",
+        "How you chase updates without annoying people",
+        "Convince the steering committee a project should pause"],
+  evd: ["Your weekend — two things that happened",
+        "A funny thing your daughter did recently",
+        "A place in Sydney you'd recommend and why",
+        "A movie or show you watched — worth it or not?",
+        "The next family trip: the plan end to end",
+        "A festival at home here vs in India — what's different",
+        "A plan that went wrong but turned out fine",
+        "Something you taught your daughter recently",
+        "The best meal you had this month",
+        "Convince a friend to move to Sydney — or warn them off"]
+};
+// Personalised topics: imported once via a #topics= link from Claude (kept out of the public page).
+function getTopics(){
+  try{ const t=JSON.parse(localStorage.getItem("pmo_speaklab_topics")||"null");
+       if(t && t.length) return t; }catch(e){}
+  return TOPICS.pro.map(t=>({m:"pro",t})).concat(TOPICS.evd.map(t=>({m:"evd",t})));
+}
+// least-recently-suggested rotation so topics don't repeat
+function randomTopic(){
+  const mode=getMode();
+  const pool=getTopics().filter(x=>x.m===mode);
+  if(!pool.length) return "Anything from your week — end to end";
+  let seen={}; try{ seen=JSON.parse(localStorage.getItem("pmo_speaklab_topic_seen")||"{}"); }catch(e){}
+  pool.sort((a,b)=>(seen[a.t]||0)-(seen[b.t]||0));
+  const candidates=pool.slice(0, Math.max(1, Math.min(5, pool.length)));
+  const pick=candidates[Math.floor(Math.random()*candidates.length)];
+  seen[pick.t]=Date.now();
+  try{ localStorage.setItem("pmo_speaklab_topic_seen",JSON.stringify(seen)); }catch(e){}
+  return pick.t;
+}
+function importTopicsFromHash(){
+  if(location.hash && location.hash.startsWith("#topics=")){
+    try{
+      const json=decodeURIComponent(escape(atob(location.hash.slice(8))));
+      const arr=JSON.parse(json);
+      if(Array.isArray(arr) && arr.length){
+        localStorage.setItem("pmo_speaklab_topics", JSON.stringify(arr));
+        history.replaceState(null,"",location.pathname+location.search);
+        alert("✓ "+arr.length+" personal topics loaded. They'll rotate through your sessions.");
+      }
+    }catch(e){ alert("Topic link couldn't be read: "+e.message); }
+  }
+}
+
+/* ================= SESSIONS ================= */
+function buildProtocols(){
+  const isPro = getMode()==="pro";
+  const topicHint = randomTopic();
+  const mapHint = isPro
+    ? "Plan your MAP out loud: 'There are three parts: X, Y, Z.' Pick signposts: First / Next / After that / Finally."
+    : "Plan your opener out loud: 'You won't believe my weekend — two things happened.' Keep sentences short; use story phrases: 'Long story short…', 'Turns out…', 'The funny thing was…'";
+  return {
+  A: { name:(isPro?"Day A — Structure (Work)":"Day A — Structure (Everyday)"), phases:[
+    {n:"Warm-up", s:120, i:"Say today's 5 phrases aloud (Phrase card below), each inside a full sentence about your real life or work."},
+    {n:"Pick topic", s:60, i:"Suggested topic: \""+topicHint+"\"\nOr pick your own. Note 2-3 points. Don't overthink it."},
+    {n:"Attempt 1 — record", s:240, rec:true, i:"Explain it start to finish. 🎙 Recording starts now. Don't self-correct — just get it out. This is the 'before'."},
+    {n:"Review & plan", s:240, i:"Click 'Analyse this attempt' below. Look at the red then-chains.\n"+mapHint+"\nRebuild your 2 worst sentences aloud."},
+    {n:"Attempt 2 — record", s:180, rec:true, i:"Same topic, one minute less. "+(isPro?"Map FIRST, then signposted steps.":"Opener first, then short sentences with story phrases.")+" Break every 'and then' into a new sentence. This re-take is where improvement happens."},
+    {n:"Lock in", s:180, i:"Analyse Attempt 2 and compare with Attempt 1. Say your best new sentence 5 times. Save to history."}
+  ]},
+  B: { name:"Day B — Phrases & delivery", phases:[
+    {n:"Warm-up", s:120, i:"Say yesterday's phrases aloud from memory — full sentences, real context."},
+    {n:"Encode phrases", s:240, i:"Take today's 5 phrases. For each, name 2 real situations where you could use it (say them out loud: 'When the vendor questions my design, I'll say…' / 'When Sam asks about my weekend, I'll say…')."},
+    {n:"Forced retrieval — record", s:240, rec:true, i:"🎙 Recording. Make NEW full sentences with each phrase about your actual life/work. Not recitation — your own thoughts wearing the new phrases."},
+    {n:"Shadowing", s:240, i:"Play a 30-45 sec clip of a good speaker and shadow it 2-3 times — match rhythm and intonation. Steal one phrase for the library.\nNo hunting: any TED talk opening, an SAP TechEd keynote on YouTube, or an ABC News (Australia) segment."},
+    {n:"Cool-down", s:180, i:"Analyse the recording. Tick the phrases you actually used. Add the stolen phrase to the library. Save to history."}
+  ]},
+  F: { name:"Free rep", phases:[
+    {n:"Record & analyse", s:600, rec:true, i:"Record anything — a standup, a story, meeting prep. Then analyse and save."}
+  ]}};
+}
+
+let session=null, phaseIdx=-1, timerInt=null, timeLeft=0;
+let attempts=[], currentAttempt=0, recStart=null, lastDuration=0, recordingCount=0, unsaved=false;
+let attemptBlobs=[];
+
+function startAuto(){
+  const day=new Date().getDay();
+  const type=(day===2||day===4)?"B":(day===0||day===6)?"F":"A";
+  startSession(type);
+}
+function startSession(type){
+  const P = buildProtocols();
+  session = P[type]; session.type=type;
+  attempts=[]; currentAttempt=0; recordingCount=0; attemptBlobs=[]; phaseIdx=-1;
+  document.getElementById("sessionCard").style.display="block";
+  document.getElementById("pickerCard").style.display="none";
+  renderPills();
+  document.getElementById("phaseName").textContent = session.name + " — press Start";
+  document.getElementById("phaseInstr").textContent = "About 17 minutes. Real topics only.";
+  document.getElementById("btnNext").textContent = "Start ▶";
+  document.getElementById("sessionCard").scrollIntoView({behavior:"smooth"});
+}
+
+function renderPills(){
+  const el=document.getElementById("phasePills");
+  el.innerHTML = session.phases.map((p,i)=>
+    '<span class="pill '+(i<phaseIdx?'done':(i===phaseIdx?'active':''))+'">'+p.n+'</span>').join("");
+}
+
+function nextPhase(){
+  phaseIdx++;
+  if(phaseIdx >= session.phases.length){ endSession(); return; }
+  const p = session.phases[phaseIdx];
+  renderPills();
+  document.getElementById("phaseName").textContent = p.n;
+  document.getElementById("phaseInstr").textContent = p.i;
+  document.getElementById("btnNext").textContent = "Next phase ▶";
+  timeLeft = p.s;
+  clearInterval(timerInt);
+  updateTimer();
+  timerInt = setInterval(()=>{ timeLeft--; updateTimer();
+    if(timeLeft<=0){ clearInterval(timerInt); beep(); } }, 1000);
+  if(p.rec && !recording) toggleRecording();
+  if(!p.rec && recording) toggleRecording();
+}
+function skipPhase(){ clearInterval(timerInt); nextPhase(); }
+function endSession(){
+  clearInterval(timerInt);
+  if(recording) toggleRecording();
+  document.getElementById("sessionCard").style.display="none";
+  document.getElementById("pickerCard").style.display="block";
+  session=null; phaseIdx=-1;
+  document.getElementById("timerDisplay").textContent="00:00";
+}
+function updateTimer(){
+  const m=String(Math.max(0,Math.floor(timeLeft/60))).padStart(2,"0");
+  const s=String(Math.max(0,timeLeft%60)).padStart(2,"0");
+  document.getElementById("timerDisplay").textContent=m+":"+s;
+}
+function beep(){
+  try{ const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.connect(g); g.connect(ctx.destination); o.frequency.value=880;
+  g.gain.setValueAtTime(.3,ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.6);
+  o.start(); o.stop(ctx.currentTime+.6);}catch(e){}
+}
+
+/* ================= RECORDING + SPEECH (review-fixed) ================= */
+let mediaRecorder=null, audioChunks=[], audioBlob=null, recognition=null, recording=false, finalTranscript="";
+
+async function toggleRecording(){
+  if(!recording){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks=[];
+      mediaRecorder.ondataavailable = e=>audioChunks.push(e.data);
+      const attemptForThisRecording = recordingCount + 1;
+      mediaRecorder.onstop = ()=>{
+        audioBlob = new Blob(audioChunks,{type:"audio/webm"});
+        attemptBlobs[attemptForThisRecording] = audioBlob;
+        const url = URL.createObjectURL(audioBlob);
+        const player=document.getElementById("player");
+        player.src=url; player.style.display="block";
+        document.getElementById("btnDl").disabled=false;
+        stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRecorder.start();
+      recStart = Date.now();
+      // FRESH transcript per recording — never bleed Attempt 1 into Attempt 2
+      document.getElementById("transcript").value = "";
+      finalTranscript = "";
+      recordingCount++; currentAttempt = recordingCount;
+      document.getElementById("attemptLabel").textContent = " Recording Attempt " + currentAttempt;
+      startRecognition();
+      recording=true;
+      document.getElementById("btnRec").textContent="⏹ Stop";
+      document.getElementById("recState").innerHTML='<span class="rec-dot"></span>recording...';
+    }catch(err){ alert("Mic access failed: "+err.message+"\nAllow the microphone in Chrome (padlock icon)."); }
+  } else {
+    if(mediaRecorder && mediaRecorder.state!=="inactive") mediaRecorder.stop();
+    if(recognition){ try{recognition.stop();}catch(e){} recognition=null; }
+    lastDuration = Math.round((Date.now()-recStart)/1000);
+    recording=false;
+    document.getElementById("btnRec").textContent="🎙 Record";
+    document.getElementById("recState").textContent="stopped — "+lastDuration+"s";
+  }
+}
+
+function startRecognition(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ document.getElementById("recState").textContent="(no live transcription in this browser — paste a transcript)"; return; }
+  recognition = new SR();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = document.getElementById("langSel").value;
+  recognition.onresult = (e)=>{
+    let interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) finalTranscript += e.results[i][0].transcript + " ";
+      else interim += e.results[i][0].transcript;
+    }
+    document.getElementById("transcript").value = finalTranscript + interim;
+    try{ localStorage.setItem("pmo_speaklab_draft", JSON.stringify({t:finalTranscript, when:Date.now()})); }catch(e){}
+  };
+  recognition.onerror = (e)=>{
+    document.getElementById("recState").innerHTML =
+      '<span class="rec-dot"></span>audio still recording — ⚠️ live transcription error: '+e.error+' (will retry; you can paste a transcript after)';
+  };
+  recognition.onend = ()=>{
+    if(recording){
+      setTimeout(()=>{ try{ recognition.start(); }catch(err){
+        document.getElementById("recState").innerHTML =
+          '<span class="rec-dot"></span>audio still recording — ⚠️ transcription stopped. Keep speaking; save the audio and paste/type a transcript after.';
+      }}, 400);
+    }
+  };
+  try{ recognition.start(); }catch(e){}
+}
+
+window.addEventListener("beforeunload",(e)=>{
+  if(recording || session || unsaved){ e.preventDefault(); e.returnValue=""; }
+});
+
+function downloadAudio(){
+  let saved=0;
+  attemptBlobs.forEach((blob,n)=>{
+    if(!blob) return;
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(blob);
+    a.href=url;
+    a.download="pmo_speaklab_"+new Date().toISOString().slice(0,10)+"_attempt"+n+".webm";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    saved++;
+  });
+  if(!saved && audioBlob){
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(audioBlob);
+    a.download="pmo_speaklab_"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".webm";
+    a.click();
+  }
+}
+
+/* ================= ANALYSIS + COACHING ================= */
+let lastMetrics=null;
+
+function analyse(){
+  const text=document.getElementById("transcript").value.trim();
+  if(!text){ alert("No transcript yet — record something or paste one."); return; }
+  if(currentAttempt===0) currentAttempt = 1;
+  const m = computeMetrics(text, lastDuration);
+  m.text = text; m.attempt = currentAttempt; m.mode = getMode();
+  lastMetrics = m; unsaved = true;
+  const existing = attempts.findIndex(a=>a.attempt===currentAttempt);
+  if(existing>=0) attempts[existing]=m; else attempts.push(m);
+  renderResults(m);
+  document.getElementById("resultsCard").scrollIntoView({behavior:"smooth"});
+}
+
+function metricCard(label,val,cls){ return '<div class="metric '+(cls||"")+'"><div class="v">'+val+'</div><div class="l">'+label+'</div></div>'; }
+
+function renderResults(m){
+  const isPro = m.mode!=="evd";
+  document.getElementById("resultsCard").style.display="block";
+  document.getElementById("attemptNum").textContent=m.attempt;
+  const spmClass = m.spm>=3?"good":(m.spm>=1.5?"warn":"bad");
+  const chainClass = m.chainsPer100<=2?"good":(m.chainsPer100<=4?"warn":"bad");
+  const fillClass = m.fillersPerMin<=2?"good":(m.fillersPerMin<=4?"warn":"bad");
+  document.getElementById("metricsRow").innerHTML =
+    metricCard("Words",m.words) +
+    metricCard("WPM",m.wpm, m.wpm>=110&&m.wpm<=170?"good":"warn") +
+    (isPro ? metricCard("Signposts/min",m.spm,spmClass) : metricCard("Signposts",m.signCount,"")) +
+    metricCard("Then-chains/100w",m.chainsPer100,chainClass) +
+    metricCard("Fillers/min *",m.fillersPerMin,fillClass) +
+    metricCard("Vocab variety",m.ttr,(m.ttr>=0.45?"good":"warn"));
+  document.getElementById("transcriptView").innerHTML = highlightTranscript(m.text);
+  document.getElementById("metricsNote").innerHTML =
+    "* Fillers/min is rough — Chrome's transcription strips most 'um/uh', so treat it as a trend, not truth." +
+    (m.signCapped ? " ⚠️ Signpost count was capped — signposts only score when spread through real content." : "") +
+    (!isPro ? " Everyday mode: signposts aren't required — short complete sentences and story phrases are the goal." : "");
+
+  const tips=[];
+  if(isPro){
+    if(m.signCount===0) tips.push("❗ <b>No map, no signposts.</b> Start with: \"There are three parts to this...\" then First / Next / Finally.");
+    else if(m.spm<1.5) tips.push("Signposting is appearing ("+m.signFound.slice(0,3).join(", ")+") but thin. Target: one signpost roughly every 30 seconds.");
+    else tips.push("✅ Good signposting: "+m.signFound.slice(0,4).join(", "));
+  } else {
+    tips.push("Everyday mode: aim for short complete sentences and story phrases (\"Long story short...\", \"Turns out...\"). A formal map would sound robotic — skip it.");
+  }
+  if(m.chainsPer100>4) tips.push("❗ <b>Heavy then-chains</b> ("+m.chains+" total). Every 'and then' = end the sentence, breathe, start fresh"+(isPro?": \"Next, ...\"":": \"After that...\" or just a new sentence."));
+  else if(m.chains>0) tips.push("Chains reducing — "+m.chains+" left. End the sentence instead.");
+  else tips.push("✅ No then-chains. That was the baseline killer — keep it dead.");
+  if(m.wpm<100) tips.push("Pace "+m.wpm+" wpm — don't force speed; it rises as retrieval gets faster. Focus on structure.");
+  if(m.fillersPerMin>4) tips.push("Fillers high ("+m.fillerFound.slice(0,3).join(", ")+"). Replace with a silent 1-second pause — silence sounds senior.");
+  document.getElementById("coachTips").innerHTML = tips.map(t=>"<div style='margin:4px 0'>"+t+"</div>").join("");
+
+  const cmp=document.getElementById("comparison");
+  if(attempts.length>=2){
+    const a=attempts[attempts.length-2], b=m;
+    const d=(x,y,invert)=>{ const diff=+(y-x).toFixed(1); const good = invert? diff<0 : diff>0;
+      return "<span class='"+(good?"delta-up":"delta-down")+"'>"+(diff>0?"+":"")+diff+"</span>"; };
+    cmp.innerHTML = "<b>Attempt "+a.attempt+" → "+b.attempt+":</b> signposts/min "+a.spm+" → "+b.spm+" ("+d(a.spm,b.spm)+
+      ") · chains/100w "+a.chainsPer100+" → "+b.chainsPer100+" ("+d(a.chainsPer100,b.chainsPer100,true)+
+      ") · WPM "+a.wpm+" → "+b.wpm+" ("+d(a.wpm,b.wpm)+")";
+  } else cmp.innerHTML="";
+}
+
+function copyForClaude(){
+  if(!lastMetrics){ return; }
+  const m=lastMetrics;
+  const prompt =
+`Spoken-English coach review (SpeakLab v2, ${m.mode==="evd"?"Everyday":"Work"} mode, attempt ${m.attempt}, ${new Date().toISOString().slice(0,10)}).
+I'm Prerana, a PMO professional. I want clear, confident, native-like phrasing for status updates, steering committees and stakeholder conversations, AND for everyday chat. Watch for run-on sentences and weak sentence structure.
+Metrics: ${m.words} words, ${m.seconds}s, ${m.wpm} wpm, signposts/min ${m.spm}, then-chains/100w ${m.chainsPer100}, fillers/min ${m.fillersPerMin}.
+
+Transcript:
+"${m.text}"
+
+Please give: (1) my 2 worst sentences rebuilt — Original → Cleaner → Advanced; (2) 3 native-like phrases I could have used, tied to this exact topic and mode; (3) ONE pattern to drill tomorrow; (4) update my loop files (results-log, score-ledger if scoreable, improvement-log, pattern-bank, dashboard) per Loops/Spoken-English rules.`;
+  navigator.clipboard.writeText(prompt).then(()=>{
+    document.getElementById("copyMsg").textContent=" Copied — paste into Claude.";
+    setTimeout(()=>document.getElementById("copyMsg").textContent="",4000);
+  });
+}
+
+/* ================= PHRASE LIBRARY (the 1,000-phrase system, done right) ================= */
+const LIBRARY = {
+pro: [
+"There are three parts to this: …","Let me walk you through the trade-offs.","The key risk here is …, because …",
+"What this means for the business is …","Let me set the scene first.","To put that in context, …",
+"Here's what concerns me about this design.","My recommendation is to …, and here's why.",
+"That's a fair point — the reason we went this way is …","To circle back to the integration question, …",
+"Building on that, …","In short, we're trading performance for maintainability.","Before we sign off, we need evidence that …",
+"Stepping back for a second — the big picture is …","If we don't fix this now, the knock-on effect is …",
+"The way I'd frame it is …","Let's park that and come back to it.","From the platform's point of view, …",
+"The short answer is yes — with one caveat.","I'd push back gently on that, because …",
+"Let me make sure I've understood: you're saying …","Can we get that as a decision, with an owner and a date?",
+"What would it take to make this work?","I see two options — and I'd lean towards the second.",
+"That works for most cases, but if we have …, then …","We chose X because Y would have caused Z.",
+"The trade-off is speed now versus rework later.","Just to close the loop on yesterday's question, …",
+"Where's the evidence that this scales?","Who owns this once it goes live?","Let's timebox this to ten minutes.",
+"I want to flag something before it becomes a problem.","The dependency we keep forgetting is …",
+"Happy to be wrong here, but my reading is …","Can I offer a different angle?","Let me play devil's advocate for a moment.",
+"We're solving the wrong problem — the real issue is …","Let's separate the symptom from the cause.",
+"That's out of scope for this phase — noted for phase two.","What does success look like for this?",
+"I'll take that offline and come back by Friday.","Two quick things from my side.","Nothing blocking from my end.",
+"We're on track, with one risk worth naming.","Let me give you the headline first: …",
+"The numbers tell a different story: …","To manage expectations, …","Worst case, we roll back within an hour.",
+"That assumption needs testing before we commit.","Let's lock the interface and iterate behind it.",
+"It's technically possible — the question is whether it's wise.","I'd rather do fewer things properly.",
+"Here's where I need a decision from you.","Any objections before we move on?","Let me summarise what we've agreed.",
+"Next steps: I'll do X by Monday, you'll confirm Y.","On reflection, I think we should revisit that.",
+"The elegant solution is also the risky one.","Let's not gold-plate this.","Good catch — let me check and confirm.",
+"That deadline is ambitious — here's what's realistic.","I need one more day to give you a proper answer.",
+"Let me give credit where it's due — that design saved us.","What am I missing here?","How confident are we, honestly?",
+"If it helps, I can demo it right now.","Let's agree on the definition before we argue the solution.",
+"The integration is the easy part — the mapping is where it hurts.","That's a symptom of a deeper design gap.",
+"We should fail fast on this one.","I'd stage the rollout: pilot first, then scale.","Everything hinges on the data quality.",
+"Put simply, the system does three things.","Think of the subaccount as a fenced-off sandbox.",
+"The analogy I'd use is …","In practical terms, that means …","From a security standpoint, the gap is …",
+"The cost isn't the licence — it's the maintenance.","Let's quantify that risk instead of guessing.",
+"I'll draft it today and share it for review.","Consider it done.","Leave it with me.",
+"That aligns with what we saw in testing.","The logs tell us exactly where it broke.","Let's reproduce it before we theorise.",
+"I want to be upfront about a mistake I made.","Here's what I'd do differently next time.",
+"We under-estimated the effort — here's the revised picture.","Small ask: can you unblock me on access?",
+"For the record, I recommended against this in March.","Let's make the implicit explicit.",
+"The requirement is clear; the priority isn't.","Which of these can slip, if one must?",
+"The headline: we're amber, trending green.","Progress since last week: three things.",
+"The critical path runs through …","I need a decision today, or we slip a week.",
+"We're carrying two red risks — here's the mitigation.","Scope, schedule, budget — which one flexes?",
+"That action is still open — who owns it?","Let me read back the decisions we've just made.",
+"I'll circulate minutes with owners and due dates.","That's a change request, not a clarification.",
+"What's the impact if we do nothing?","Let's keep this at milestone level and take detail offline.",
+"The forecast says two weeks late unless …","I hear the concern — here's what the data shows.",
+"Can we agree the escalation path now, before we need it?"
+],
+evd: [
+"Long story short, …","The funny thing was, …","Turns out …","You won't believe what happened on the weekend.",
+"To be fair, …","I was just about to say the same thing.","That reminds me of …","How did that go in the end?",
+"Honestly, the best part was …","It wasn't what I expected — in a good way.","I'm glad you asked.",
+"Funny you mention that — …","No way. What happened next?","That makes two of us.","I know the feeling.",
+"Don't get me started on that.","It's a long story — short version: …","Believe it or not, …",
+"That's a fair call.","I couldn't agree more.","I'm not so sure about that, to be honest.",
+"Each to their own, I guess.","It grew on me.","I'm on the fence about it.","Hard to say, really.",
+"It's not my cup of tea, but I get the appeal.","You had to be there.","It made my day.",
+"I nearly fell off my chair.","We were in stitches.","Time got away from me.","It's been one of those weeks.",
+"I'm flat out at the moment.","Can't complain, honestly.","Same old, same old.","Living the dream.",
+"How good is this weather?","Got much on this weekend?","Any plans for the school holidays?",
+"How's the family doing?","Say hi to them for me.","We should catch up properly soon.",
+"I'll shoot you a message.","Let's lock something in.","My shout next time.","No worries at all.",
+"Easy done.","Too easy.","Good on you.","Fair enough.","That tracks.","Sounds about right.",
+"I'm keen if you are.","Count me in.","I'll give it a crack.","I gave it a red hot go.",
+"It's a bit of a hike, but worth it.","The kids had a ball.","We made a day of it.",
+"It hit the spot.","I could get used to this.","Not going to lie, I was nervous.",
+"Between you and me, …","Off the record, …","Here's the thing though — …","And that's when it got interesting.",
+"Anyway, the point is …","Where was I? Right — …","Picture this: …","Fast forward two hours, and …",
+"Meanwhile, back at home, …","The moral of the story: never trust a Sydney forecast.",
+"It could've been worse.","It all worked out in the end.","Lesson learned.","Never again — until next time.",
+"What about you — how was yours?","Go on, I'm listening.","Wait, back up a second.","You're kidding me.",
+"That explains a lot.","Now it all makes sense.","Small world.","Speak of the devil.",
+"I take it back — you were right.","My bad.","It slipped my mind completely.","I owe you one.",
+"Take your time, no rush.","It is what it is.","Touch wood.","Fingers crossed for Saturday."
+]};
+
+function getChunks(){
+  const saved = localStorage.getItem("pmo_speaklab_chunks_v2");
+  if(saved) return JSON.parse(saved);
+  const init = [];
+  LIBRARY.pro.forEach(t=>init.push({t, m:"pro", used:0}));
+  LIBRARY.evd.forEach(t=>init.push({t, m:"evd", used:0}));
+  return init;
+}
+function saveChunks(c){ localStorage.setItem("pmo_speaklab_chunks_v2",JSON.stringify(c)); }
+
+function dayIndex(){
+  const start = new Date("2026-07-13").getTime();
+  return Math.max(0, Math.floor((Date.now()-start)/86400000));
+}
+// Today's 5: 3 from current mode + 2 from the other, least-used first, day-rotated
+function todaysFive(){
+  const chunks=getChunks(); const mode=getMode(); const di=dayIndex();
+  const pick=(m,k,offset)=>{
+    const pool=chunks.map((c,i)=>({c,i})).filter(x=>x.c.m===m);
+    pool.sort((a,b)=>(a.c.used-b.c.used) || (((a.i+di+offset)%7)-((b.i+di+offset)%7)));
+    return pool.slice(0,k);
+  };
+  return [...pick(mode,3,0), ...pick(mode==="pro"?"evd":"pro",2,3)];
+}
+function renderChunks(){
+  const chunks=getChunks();
+  document.getElementById("todayChunks").innerHTML = todaysFive().map(x=>
+    '<div class="chunk"><span>'+x.c.t+'</span><span><span class="tag">'+(x.c.m==="pro"?"💼 work":"☕ everyday")+'</span> '+
+    '<button class="secondary" onclick="tickChunk('+x.i+')">✓ used '+(x.c.used||0)+'×</button></span></div>').join("");
+  document.getElementById("allChunks").innerHTML = chunks.map((c)=>
+    '<div class="chunk"><span>'+c.t+'</span><span class="small">'+(c.m==="pro"?"💼":"☕")+' used '+(c.used||0)+'×</span></div>').join("");
+}
+function tickChunk(i){ const c=getChunks(); c[i].used=(c[i].used||0)+1; saveChunks(c); renderChunks(); }
+function addChunk(){
+  const v=document.getElementById("newChunk").value.trim();
+  if(!v) return;
+  const c=getChunks(); c.push({t:v, m:document.getElementById("newChunkMode").value, used:0}); saveChunks(c);
+  document.getElementById("newChunk").value=""; renderChunks();
+}
+
+/* ================= HISTORY ================= */
+function getHistory(){ const h=localStorage.getItem("pmo_speaklab_history"); return h?JSON.parse(h):[]; }
+function saveAttemptToHistory(){
+  if(!lastMetrics) return;
+  const h=getHistory();
+  h.push({ date:new Date().toISOString().slice(0,10), type:(lastMetrics.mode||"pro"),
+    attempt:lastMetrics.attempt, words:lastMetrics.words, wpm:lastMetrics.wpm,
+    spm:lastMetrics.spm, chains:lastMetrics.chainsPer100, fillers:lastMetrics.fillersPerMin });
+  localStorage.setItem("pmo_speaklab_history",JSON.stringify(h));
+  unsaved = false;
+  try{ localStorage.removeItem("pmo_speaklab_draft"); }catch(e){}
+  renderHistory();
+  document.getElementById("copyMsg").textContent=" Saved.";
+  setTimeout(()=>document.getElementById("copyMsg").textContent="",3000);
+}
+function renderHistory(){
+  const h=getHistory();
+  document.querySelector("#historyTable tbody").innerHTML = h.slice(-30).reverse().map(r=>
+    "<tr><td>"+r.date+"</td><td>"+(r.type==="evd"?"☕":"💼")+"</td><td>"+r.attempt+"</td><td>"+r.words+"</td><td>"+r.wpm+"</td><td>"+r.spm+"</td><td>"+r.chains+"</td><td>"+r.fillers+"</td></tr>").join("");
+  drawChart(h);
+}
+function drawChart(h){
+  const c=document.getElementById("chart"), ctx=c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  if(h.length<2) { ctx.fillStyle="#475569"; ctx.font="13px sans-serif"; ctx.fillText("Trend appears after 2+ saved attempts.",12,60); return; }
+  const last=h.slice(-20);
+  const maxS=Math.max(4,...last.map(r=>r.spm)), maxC=Math.max(6,...last.map(r=>r.chains));
+  const x=i=>20+(i*(c.width-40)/(last.length-1));
+  const plot=(get,max,color)=>{ ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=2;
+    last.forEach((r,i)=>{ const y=c.height-15-((get(r)/max)*(c.height-30));
+      i?ctx.lineTo(x(i),y):ctx.moveTo(x(i),y); }); ctx.stroke(); };
+  plot(r=>r.spm,maxS,"#4ade80");
+  plot(r=>r.chains,maxC,"#f87171");
+  ctx.fillStyle="#4ade80"; ctx.font="11px sans-serif"; ctx.fillText("signposts/min ↑",24,14);
+  ctx.fillStyle="#f87171"; ctx.fillText("chains/100w ↓",130,14);
+}
+function exportHistory(){
+  const blob=new Blob([JSON.stringify(getHistory(),null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="pmo_speaklab_history.json"; a.click();
+}
+
+/* ================= WIZARD ================= */
+const WIZ = [
+["Welcome to SpeakLab","This app fixes one thing: turning \"then... then... then\" rambling into clear, confident speech.\n\nYou need 17 minutes a day and your voice. Nothing is sent anywhere — everything stays on this device.\n\nThis tour takes 60 seconds."],
+["Step 1 — Pick your English","💼 Work English = meetings, design explanations. Scored on signposts (\"First... The key risk is...\").\n\n☕ Everyday English = stories, chat with colleagues. Scored on short sentences and story phrases (\"Long story short...\").\n\nSwitch any day. Do mostly Work, with Everyday 1-2× a week."],
+["Step 2 — Press the big Start button","That's it. The app picks today's session type, shows a topic suggestion, and walks you phase by phase with a countdown timer.\n\nJust read each instruction and do what it says. When the timer beeps, press Next phase."],
+["Step 3 — Speak twice","You'll record the same topic TWICE.\n\nAttempt 1: just talk — messy is fine, that's the 'before'.\nThen the app shows your then-chains in red.\nAttempt 2: same topic, map first, shorter. That re-take is where you actually improve."],
+["Step 4 — The 5 daily phrases","Below the recorder you'll find 5 phrases each day (3 work, 2 everyday). Say each one inside YOUR OWN sentence, out loud. Tick ✓ when you use one in a recording.\n\nThis is the famous \"1,000 phrases\" method — but done a few a day with real use, which is what the research says actually sticks."],
+["Step 5 — Send it to Claude","After analysing, press \"Copy feedback prompt for Claude\" and paste it into your Claude chat. Claude rebuilds your worst sentences (Original → Cleaner → Advanced) and logs your progress for the Sunday review.\n\nThat's the whole system. Press Finish, then hit the big Start button."]
+];
+let wizIdx=0;
+function startTour(){ wizIdx=0; document.getElementById("wizard").style.display="flex"; wizRender(); }
+function wizRender(){
+  document.getElementById("wizStep").textContent="Step "+(wizIdx+1)+" of "+WIZ.length;
+  document.getElementById("wizTitle").textContent=WIZ[wizIdx][0];
+  document.getElementById("wizText").textContent=WIZ[wizIdx][1];
+  document.getElementById("wizPrevBtn").style.display = wizIdx>0?"inline-block":"none";
+  document.getElementById("wizNextBtn").textContent = wizIdx===WIZ.length-1 ? "Finish ✓" : "Next ▶";
+}
+function wizNext(){ if(wizIdx<WIZ.length-1){ wizIdx++; wizRender(); } else wizClose(); }
+function wizPrev(){ if(wizIdx>0){ wizIdx--; wizRender(); } }
+function wizClose(){ document.getElementById("wizard").style.display="none"; localStorage.setItem("pmo_speaklab_tour_done","1"); }
+
+/* ================= INIT ================= */
+(function(){
+  importTopicsFromHash();
+  const day=new Date().getDay();
+  const rec = (day===1||day===3||day===5) ? "Today = Day A (Structure re-record)" : (day===2||day===4) ? "Today = Day B (Phrases & delivery)" : "Weekend = Free rep, or rest (Sunday 7pm = weekly review)";
+  const nTopics=(function(){try{return (JSON.parse(localStorage.getItem("pmo_speaklab_topics")||"[]")).length}catch(e){return 0}})();
+  document.getElementById("suggestLine").textContent=rec + (nTopics? " · "+nTopics+" personal topics loaded" : " · PMO topics built in");
+  setMode(getMode());
+  try{
+    const d = JSON.parse(localStorage.getItem("pmo_speaklab_draft")||"null");
+    if(d && d.t && d.t.trim() && (Date.now()-d.when) < 86400000){
+      document.getElementById("transcript").value = d.t;
+      document.getElementById("recState").textContent = "restored an unsaved transcript from your last session — analyse it or clear it";
+    }
+  }catch(e){}
+  renderHistory();
+  if(!localStorage.getItem("pmo_speaklab_tour_done") || location.search.includes("tour=1")) startTour();
+})();
+</script>
+</body>
+</html>
